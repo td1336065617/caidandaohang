@@ -23,7 +23,8 @@ if _PLUGIN_ROOT not in sys.path:
 import yaml
 
 from astrbot.api import logger
-from astrbot.api.event import AstrMessageEvent, filter
+from astrbot.api.event import AstrMessageEvent, MessageChain, filter
+from astrbot.api.message_components import Image
 from astrbot.api.star import Context, Star
 from astrbot.api.web import error_response, json_response, request
 from astrbot.core.utils.astrbot_path import get_astrbot_plugin_path
@@ -54,7 +55,7 @@ def _is_self_dir(child: Path) -> bool:
         return False
 
 #: 插件版本：与 metadata.yaml / CHANGELOG 顶部保持一致（tests/test_ai_compliance.py 会校验）
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 # 触发指令（全匹配，避免误伤聊天内容）
 MENU_COMMANDS = ("菜单", "菜单导航")
 # 插件介绍：介绍各插件的具体功能（含菜单无法表达的"主动触发"功能）。
@@ -2298,6 +2299,15 @@ class MenuNavPlugin(Star):
         else:
             image_path, text = await asyncio.to_thread(self._ensure_menu_image)
         if image_path is not None and image_path.is_file():
+            # QQ 官方通道把 @ 表达成文本协议（<qqbot-at-user id=… />），而宿主的
+            # result_decorate 会给"纯图片结果"前面插 Reply + At；图片消息里那段
+            # 文本协议不会被解析，于是图片下方多出一行字面量。
+            # 这里对官方通道直接发送，跳过宿主装饰；OneBot 保持原样（真 @ 组件）。
+            if resolve_channel(event) == "official":
+                await event.send(
+                    MessageChain([Image.fromFileSystem(str(image_path))])
+                )
+                return
             yield event.image_result(str(image_path))
             return
         channel = resolve_channel(event)
