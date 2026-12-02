@@ -1,9 +1,4 @@
-"""官方通道图片发送：不能带宿主装饰的 At（issue #1）。
-
-官方通道用文本协议表达 @（<qqbot-at-user id=… />）；带文本的消息 QQ 会解析，
-纯图片消息则不解析、直接把那段协议当正文显示。宿主 result_decorate 会给
-“纯 Plain/Image 结果”自动插 Reply+At，所以本插件在官方通道对图片改为自己发。
-"""
+"""图片发送路径：两个通道都交回宿主（1.5.3 回滚 1.5.2 的绕过）。"""
 
 from __future__ import annotations
 
@@ -79,24 +74,13 @@ def _collect(gen):
     return asyncio.run(run())
 
 
-def test_official_image_is_sent_without_decoration(tmp_path):
-    plugin, image = _plugin(tmp_path)
-    event = _Event(platform="qq_official")
+def test_both_channels_hand_image_to_host(tmp_path):
+    """1.5.3 回滚：官方通道也交回宿主，插件不自己发送（保 @ 与引用语义）。"""
+    for platform in ("qq_official", "qq_official_webhook", "aiocqhttp"):
+        plugin, _ = _plugin(tmp_path)
+        event = _Event(platform=platform)
 
-    out = _collect(plugin.on_message(event))
+        out = _collect(plugin.on_message(event))
 
-    assert out == [], "官方通道不应把结果交回宿主（否则会被插 Reply+At）"
-    assert len(event.sent) == 1, "官方通道应自己把图片发出去"
-    chain = event.sent[0].chain
-    types_ = [type(c).__name__ for c in chain]
-    assert types_ == ["Image"], types_
-
-
-def test_onebot_still_returns_image_result(tmp_path):
-    plugin, image = _plugin(tmp_path)
-    event = _Event(platform="aiocqhttp")
-
-    out = _collect(plugin.on_message(event))
-
-    assert out and out[0][0] == "image", out
-    assert event.sent == [], "OneBot 保持真 @ 组件，仍交给宿主发送"
+        assert out and out[0][0] == "image", (platform, out)
+        assert event.sent == [], (platform, "插件不应自己发送")
