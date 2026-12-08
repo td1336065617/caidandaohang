@@ -54,7 +54,7 @@ def _is_self_dir(child: Path) -> bool:
         return False
 
 #: 插件版本：与 metadata.yaml / CHANGELOG 顶部保持一致（tests/test_ai_compliance.py 会校验）
-VERSION = "1.5.3"
+VERSION = "1.5.4"
 # 触发指令（全匹配，避免误伤聊天内容）
 MENU_COMMANDS = ("菜单", "菜单导航")
 # 插件介绍：介绍各插件的具体功能（含菜单无法表达的"主动触发"功能）。
